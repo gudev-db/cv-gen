@@ -157,7 +157,7 @@ Gere o JSON completo agora:"""
 def extract_cv_data(linkedin_text: str, target_role: str, language: str) -> dict:
     genai.configure(api_key=os.getenv("GEM_API_KEY"))
     model = genai.GenerativeModel(
-        model_name="gemini-2.5-flash-preview-04-17",
+        model_name="gemini-2.5-flash",
         system_instruction=SYSTEM_PROMPT,
     )
 
