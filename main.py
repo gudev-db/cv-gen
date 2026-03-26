@@ -3,6 +3,7 @@ import json
 import io
 import os
 import google.generativeai as genai
+from json_repair import repair_json
 from docx import Document
 from docx.shared import Pt, RGBColor, Inches, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -165,20 +166,35 @@ def extract_cv_data(linkedin_text: str, target_role: str, language: str) -> dict
         build_user_prompt(linkedin_text, target_role, language),
         generation_config=genai.types.GenerationConfig(
             temperature=0.3,
-            max_output_tokens=4096,
+            max_output_tokens=8192,
+            response_mime_type="application/json",
         ),
     )
 
     raw = response.text.strip()
-    # Remove markdown code fences if present
+
+    # Strip markdown fences if model ignored response_mime_type
     if raw.startswith("```"):
-        raw = raw.split("```")[1]
+        parts = raw.split("```")
+        raw = parts[1] if len(parts) > 1 else raw
         if raw.startswith("json"):
             raw = raw[4:]
-    if raw.endswith("```"):
-        raw = raw[:-3]
+    raw = raw.strip().rstrip("```").strip()
 
-    return json.loads(raw.strip())
+    # Find outermost JSON object in case there's surrounding text
+    start = raw.find("{")
+    end = raw.rfind("}") + 1
+    if start != -1 and end > start:
+        raw = raw[start:end]
+
+    # Try strict parse first, fall back to repair
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        repaired = repair_json(raw, return_objects=True)
+        if isinstance(repaired, dict):
+            return repaired
+        raise
 
 
 # ─────────────────────────────────────────────
